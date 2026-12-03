@@ -13,6 +13,8 @@
 
 SET SESSION vsql_vector.ef_search = 200;
 
+CALL vsql.p_vv_xa_end();
+
 -- A rebuild (grammar/vsql_vector_build.sql) cut off at the end of a step can
 -- leave an index named ix_b; give it its name back.
 CALL vsql.p_vv_rename_b('vv1', 'iv');

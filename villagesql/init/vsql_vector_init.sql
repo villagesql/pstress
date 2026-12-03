@@ -261,4 +261,15 @@ BEGIN
   DEALLOCATE PREPARE s;
   CALL vsql.p_vv_rename_b(t, ix);
 END//
+
+-- Commits or rolls back XA transactions 'xv1'..'xv3' of vsql_vector_txn when
+-- they are left prepared by a killed server or a closed session; their locks
+-- would make the checks time out.
+CREATE PROCEDURE vsql.p_vv_xa_end()
+BEGIN
+  DECLARE CONTINUE HANDLER FOR 1397 BEGIN END;
+  IF RAND() < 0.5 THEN XA COMMIT 'xv1'; ELSE XA ROLLBACK 'xv1'; END IF;
+  IF RAND() < 0.5 THEN XA COMMIT 'xv2'; ELSE XA ROLLBACK 'xv2'; END IF;
+  IF RAND() < 0.5 THEN XA COMMIT 'xv3'; ELSE XA ROLLBACK 'xv3'; END IF;
+END//
 DELIMITER ;
