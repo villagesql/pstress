@@ -92,3 +92,47 @@ CALL ci.seed(300);
 -- One row only: a second row in a dummy_index_hnsw index asserts
 -- (row0ins.cc:272), see grammar/vsql_cidx_nyi.sql.
 INSERT INTO ci.d1 (a) VALUES ('[1,2,3,4]');
+
+-- Builds index ix of table t again on its rows (grammar/*_build.sql). A DROP
+-- and ADD of an index with the same name and columns changes nothing, so the
+-- new index gets the name ix_b and is renamed to ix after the build.
+--
+-- p_ci_rename_b renames ix_b to ix if ix_b exists, trying up to 5 times. The
+-- rebuild also calls it first, for a rename that failed in an earlier call. It
+-- tries the rename instead of looking in INFORMATION_SCHEMA.STATISTICS, which
+-- asserts when an ALTER commits during the query (MySQL Bug #121977).
+DELIMITER //
+CREATE PROCEDURE ci.p_ci_rename_b(t VARCHAR(64), ix VARCHAR(64))
+BEGIN
+  DECLARE tries INT DEFAULT 0;
+  DECLARE done INT DEFAULT 0;
+  SET @p_ci_rename_b = CONCAT('ALTER TABLE ci.', t, ' RENAME INDEX ', ix, '_b TO ', ix);
+  PREPARE r FROM @p_ci_rename_b;
+  WHILE NOT done DO
+    BEGIN
+      -- ER_KEY_DOES_NOT_EXITS: there is no ix_b to rename.
+      DECLARE EXIT HANDLER FOR 1176 SET done = 1;
+      DECLARE EXIT HANDLER FOR SQLEXCEPTION
+      BEGIN
+        SET tries = tries + 1;
+        IF tries >= 5 THEN
+          DEALLOCATE PREPARE r;
+          RESIGNAL;
+        END IF;
+      END;
+      EXECUTE r;
+      SET done = 1;
+    END;
+  END WHILE;
+  DEALLOCATE PREPARE r;
+END//
+CREATE PROCEDURE ci.p_ci_rebuild(t VARCHAR(64), ix VARCHAR(64), def VARCHAR(512))
+BEGIN
+  CALL ci.p_ci_rename_b(t, ix);
+  SET @p_ci_rebuild = CONCAT('ALTER TABLE ci.', t, ' DROP INDEX ', ix, ', ADD INDEX ', ix, '_b ', def);
+  PREPARE s FROM @p_ci_rebuild;
+  EXECUTE s;
+  DEALLOCATE PREPARE s;
+  CALL ci.p_ci_rename_b(t, ix);
+END//
+DELIMITER ;

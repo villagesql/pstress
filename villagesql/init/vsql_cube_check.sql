@@ -10,6 +10,16 @@
 
 CALL vsql.p_cb_xa_end();
 
+-- A rebuild (grammar/vsql_cube_build.sql) cut off at the end of a step can
+-- leave an index named ix_b; give it its name back.
+CALL vsql.p_cb_rename_b('cb1', 'ic');
+CALL vsql.p_cb_rename_b('cb2', 'ic');
+CALL vsql.p_cb_rename_b('cb3', 'il1');
+CALL vsql.p_cb_rename_b('cb3', 'ilinf');
+CALL vsql.p_cb_rename_b('cb4', 'ic');
+CALL vsql.p_cb_rename_b('cb5', 'ic');
+CALL vsql.p_cb_rename_b('cb6', 'ic');
+
 CALL vsql.p_cb_chk('cb1', 10, 0);
 CALL vsql.p_cb_chk('cb1', 300, 1);
 CALL vsql.p_cb_chk('cb1', 0, 0);

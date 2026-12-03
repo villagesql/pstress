@@ -218,3 +218,47 @@ INSERT INTO vv2 (grp, v) SELECT grp, v FROM vv1;
 INSERT INTO vv3 (grp, v) SELECT grp, v FROM vv1;
 INSERT INTO vv4 (grp, v, w) SELECT grp, v, v FROM vv1 WHERE id <= 300;
 INSERT INTO vv5 (grp, v, w) SELECT grp, v, v FROM vv1 WHERE id <= 300;
+
+-- Builds index ix of table t again on its rows (grammar/*_build.sql). A DROP
+-- and ADD of an index with the same name and columns changes nothing, so the
+-- new index gets the name ix_b and is renamed to ix after the build.
+--
+-- p_vv_rename_b renames ix_b to ix if ix_b exists, trying up to 5 times. The
+-- rebuild also calls it first, for a rename that failed in an earlier call. It
+-- tries the rename instead of looking in INFORMATION_SCHEMA.STATISTICS, which
+-- asserts when an ALTER commits during the query (MySQL Bug #121977).
+DELIMITER //
+CREATE PROCEDURE vsql.p_vv_rename_b(t VARCHAR(64), ix VARCHAR(64))
+BEGIN
+  DECLARE tries INT DEFAULT 0;
+  DECLARE done INT DEFAULT 0;
+  SET @p_vv_rename_b = CONCAT('ALTER TABLE vsql.', t, ' RENAME INDEX ', ix, '_b TO ', ix);
+  PREPARE r FROM @p_vv_rename_b;
+  WHILE NOT done DO
+    BEGIN
+      -- ER_KEY_DOES_NOT_EXITS: there is no ix_b to rename.
+      DECLARE EXIT HANDLER FOR 1176 SET done = 1;
+      DECLARE EXIT HANDLER FOR SQLEXCEPTION
+      BEGIN
+        SET tries = tries + 1;
+        IF tries >= 5 THEN
+          DEALLOCATE PREPARE r;
+          RESIGNAL;
+        END IF;
+      END;
+      EXECUTE r;
+      SET done = 1;
+    END;
+  END WHILE;
+  DEALLOCATE PREPARE r;
+END//
+CREATE PROCEDURE vsql.p_vv_rebuild(t VARCHAR(64), ix VARCHAR(64), def VARCHAR(512))
+BEGIN
+  CALL vsql.p_vv_rename_b(t, ix);
+  SET @p_vv_rebuild = CONCAT('ALTER TABLE vsql.', t, ' DROP INDEX ', ix, ', ADD INDEX ', ix, '_b ', def);
+  PREPARE s FROM @p_vv_rebuild;
+  EXECUTE s;
+  DEALLOCATE PREPARE s;
+  CALL vsql.p_vv_rename_b(t, ix);
+END//
+DELIMITER ;

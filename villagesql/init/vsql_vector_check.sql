@@ -12,6 +12,15 @@
 -- before it leaves rows unreachable (KNN-29), so recall drops after restarts.
 
 SET SESSION vsql_vector.ef_search = 200;
+
+-- A rebuild (grammar/vsql_vector_build.sql) cut off at the end of a step can
+-- leave an index named ix_b; give it its name back.
+CALL vsql.p_vv_rename_b('vv1', 'iv');
+CALL vsql.p_vv_rename_b('vv2', 'iv');
+CALL vsql.p_vv_rename_b('vv3', 'iv');
+CALL vsql.p_vv_rename_b('vv5', 'iv');
+CALL vsql.p_vv_rename_b('vv5', 'iw');
+
 CALL vsql.p_vv_chk('vv1', 1, 10);
 CALL vsql.p_vv_chk('vv1', 0, 50);
 CALL vsql.p_vv_chk('vv2', 1, 10);
