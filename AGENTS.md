@@ -80,6 +80,15 @@ sleep: `caffeinate -dimsu villagesql/vsql-loop.sh ...`.
 | `vsql_vector` | vsql_vector SVECTOR and HNSW: DML, KNN, transactions | vsql_vector |
 | `vsql_cube` | vsql_cube R-tree: exact KNN checks, rollbacks, locking reads | vsql_cube built with `-DVSQL_CUBE_RTREE=ON`; set `VEB_SRC_DIR` to its build directory |
 | `vsql_textsearch` | vsql_textsearch bm25: ranked reads checked against a REGEXP on a copy of the text, rollbacks, locking reads | vsql_textsearch built with `-DVTS_BUILD_EXTENSION=ON` |
+| `vsql_reuse` | rows deleted and inserted again with the same primary keys while purge works on them; column stores and custom indexes | storage_test, knn_index_test, vsql_cube |
+| `vsql_redo` | 8 MB redo log; batches of up to 20000 rows in one transaction, often killed and rolled back by recovery; checks each batch is all there or all gone | storage_test, knn_index_test, vsql_cube |
+
+`vsql_reuse` and `vsql_redo` need vsql_cube's `.veb` in the server's
+`veb_output_directory` beside the test extensions: build vsql_cube against
+the server and copy it there. Both reuse primary keys of deleted rows, so
+on a server without villagesql-server#1696 they hit KNN-35 (purge of a
+deleted row removes a new row that reused its primary key); vsql_reuse
+does within minutes. Run them on main with #1696 until it is merged.
 
 Each conf file's header says what its grammars cover, which statements are
 left out and why (known bugs), and how to add them back.
