@@ -91,6 +91,8 @@ left out and why (known bugs), and how to add them back.
 | `RUNDIR` | `run/<workload>` | output directory; give every concurrent loop its own |
 | `SIGNAL` | 9 | 9 kills mysqld after each step (crash recovery test), 15 shuts it down |
 | `RECOVER` | 1 | 0 starts a fresh datadir after a finding and runs CHECK_SQL at step end |
+| `KILL_MID` | 0 | 1 kills mysqld at a random time in the second half of the step, with transactions open, instead of after pstress ends (SIGNAL=9 only) |
+| `MIN_FREE_GB` | 20 | the loop stops when the RUNDIR volume has less free space; a full disk makes mysqld abort as if it crashed |
 | `TRIALS` | 0 | number of steps; 0 runs until stopped |
 | `STEP_SECONDS` | 60 | length of one pstress step |
 | `STEPS_PER_DATADIR` | 5 | steps on one datadir before a fresh one |
