@@ -97,6 +97,13 @@ VEB_SRC_DIR=${VEB_SRC_DIR:-}
 # 0: after a finding, start a fresh datadir instead of restarting on the
 # crashed one (no recovery test), and run CHECK_SQL at the end of each step.
 RECOVER=${RECOVER:-1}
+# 1: with SIGNAL=9, kill mysqld at a random time in the second half of the
+# step, while statements and transactions are running, instead of after
+# pstress ends. Recovery then rolls back the transactions open at the kill.
+KILL_MID=${KILL_MID:-0}
+# The loop stops when the RUNDIR volume has less than this many GB free: a
+# full disk makes mysqld abort, which would look like a crash.
+MIN_FREE_GB=${MIN_FREE_GB:-20}
 MYEXTRA=${MYEXTRA:-}
 # How mysqld reads option files. --no-defaults also skips mysqld-auto.cnf, so
 # SET PERSIST values are lost on restart; "--defaults-file=/dev/null" reads
@@ -164,6 +171,8 @@ sql() {
 }
 
 server_alive() { [ -n "$MYSQLD_PID" ] && kill -0 "$MYSQLD_PID" 2>/dev/null; }
+
+free_gb() { df -Pk "$RUNDIR" | awk 'NR == 2 { print int($4 / 1048576) }'; }
 
 err_size() { if [ -f "$ERR" ]; then wc -c < "$ERR" | tr -d ' '; else echo 0; fi; }
 
@@ -426,10 +435,26 @@ run_step() {
   start_lifecycle "$tdir"
   local start; start=$(date +%s)
   local deadline=$((start + STEP_SECONDS + HANG_GRACE))
-  local tick=0 noanswer=0 maxt
+  local tick=0 noanswer=0 maxt kill_at= killed=0
+  if [ "$KILL_MID" = 1 ] && [ "$SIGNAL" = 9 ]; then
+    kill_at=$((start + STEP_SECONDS / 2 + RANDOM % (STEP_SECONDS / 2 + 1)))
+  fi
   RESULT=ok; HANG_REASON=
   while kill -0 "$PSTRESS_PID" 2>/dev/null; do
     sleep 5; tick=$((tick + 1))
+    if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then RESULT=disk_full; break; fi
+    if [ "$killed" = 0 ] && [ -n "$kill_at" ] && [ "$(date +%s)" -ge "$kill_at" ] \
+       && server_alive; then
+      kill -9 "$MYSQLD_PID" 2>/dev/null; wait "$MYSQLD_PID" 2>/dev/null
+      log "  killed mysqld $(( $(date +%s) - start ))s into the step"
+      killed=1
+    fi
+    # pstress runs out its time against the dead server: it saves the table
+    # metadata the next step loads only when it ends normally.
+    if [ "$killed" = 1 ]; then
+      if [ "$(date +%s)" -gt $deadline ]; then kill -9 "$PSTRESS_PID" 2>/dev/null; break; fi
+      continue
+    fi
     if ! server_alive; then RESULT=crash; break; fi
     if [ $((tick % 3)) -eq 0 ]; then
       maxt=$(sql "SELECT IFNULL(MAX(TIME),0) FROM performance_schema.processlist
@@ -450,7 +475,9 @@ run_step() {
     fi
   done
   stop_lifecycle
-  if [ "$RESULT" = ok ]; then
+  if [ "$killed" = 1 ]; then
+    wait "$PSTRESS_PID" 2>/dev/null
+  elif [ "$RESULT" = ok ]; then
     wait "$PSTRESS_PID" 2>/dev/null
     server_alive || RESULT=crash
   fi
@@ -518,7 +545,15 @@ prepare_template
 fresh_datadir
 
 while [ "$TRIAL" -lt "$TRIALS" ] || [ "$TRIALS" -eq 0 ]; do
+  if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
+    log "stopping: $(free_gb) GB free, below MIN_FREE_GB=$MIN_FREE_GB"
+    break
+  fi
   run_step
+  if [ "$RESULT" = disk_full ]; then
+    log "stopping in trial $TRIAL: $(free_gb) GB free, below MIN_FREE_GB=$MIN_FREE_GB"
+    break
+  fi
   log "trial $TRIAL (life $LIFE step $STEP): $RESULT"
   [ -n "$LIFECYCLE_GRAMMAR" ] && log "  lifecycle: $(lifecycle_summary "$RUNDIR/life/step_$STEP")"
   if [ "$TRIALS" -ne 0 ] && [ "$TRIAL" -ge "$TRIALS" ]; then
