@@ -41,7 +41,7 @@ CREATE TABLE b1 (
   pad MEDIUMBLOB,
   PRIMARY KEY (b, i),
   KEY k_s (s),
-  INDEX iv (v) USING EXTENDED(vsql_knn_index_test.kvec_l2)
+  INDEX iv (v kvec_profile_l2_btree) USING EXTENDED(vsql_knn_index_test.kvec_l2_btree)
 );
 
 CREATE TABLE b2 (

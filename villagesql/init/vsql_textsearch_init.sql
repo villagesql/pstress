@@ -25,7 +25,7 @@ USE vsql;
 -- The checked table.
 CREATE TABLE tx1 (
   id INT PRIMARY KEY,
-  body doc,
+  body doc(3000),
   txt VARCHAR(3000),
   INDEX ib (body) USING EXTENDED(vsql_textsearch.bm25) WITH (analyzer = 'simple', memtable_docs = 50, segments_per_level = 4)
 );
@@ -33,7 +33,7 @@ CREATE TABLE tx1 (
 -- english analyzer (stopwords, stemming): membership is not checked.
 CREATE TABLE tx2 (
   id INT PRIMARY KEY,
-  body doc,
+  body doc(3000),
   txt VARCHAR(3000),
   INDEX ib (body) USING EXTENDED(vsql_textsearch.bm25)
 );
@@ -43,7 +43,7 @@ CREATE TABLE tx2 (
 CREATE TABLE tx3 (
   a INT NOT NULL,
   b VARCHAR(20) NOT NULL,
-  body doc,
+  body doc(3000),
   txt VARCHAR(3000),
   PRIMARY KEY (a, b),
   INDEX ib (body) USING EXTENDED(vsql_textsearch.bm25) WITH (analyzer = 'simple', memtable_docs = 1, segments_per_level = 2)
@@ -51,7 +51,7 @@ CREATE TABLE tx3 (
 
 -- Hidden row id primary key.
 CREATE TABLE tx4 (
-  body doc,
+  body doc(3000),
   txt VARCHAR(3000),
   INDEX ib (body) USING EXTENDED(vsql_textsearch.bm25) WITH (analyzer = 'simple')
 );
@@ -59,7 +59,7 @@ CREATE TABLE tx4 (
 -- Non-default parameters.
 CREATE TABLE tx5 (
   id INT PRIMARY KEY,
-  body doc,
+  body doc(3000),
   txt VARCHAR(3000),
   INDEX ib (body) USING EXTENDED(vsql_textsearch.bm25) WITH (analyzer = 'simple', k1 = '2.0', b = '0.3', memtable_docs = 7, segments_per_level = 3)
 );
@@ -507,7 +507,7 @@ BEGIN
   -- into VARBINARY.
   DROP TEMPORARY TABLE IF EXISTS vsql.tx_tmp_i;
   CREATE TEMPORARY TABLE vsql.tx_tmp_i (
-    seq INT AUTO_INCREMENT PRIMARY KEY, a INT, b VARCHAR(40), d DOUBLE, cv doc);
+    seq INT AUTO_INCREMENT PRIMARY KEY, a INT, b VARCHAR(40), d DOUBLE, cv doc(3000));
   IF lck = '' THEN
     START TRANSACTION WITH CONSISTENT SNAPSHOT;
   ELSE
@@ -694,7 +694,7 @@ BEGIN
     DROP TABLE IF EXISTS vsql.tx6;
     CREATE TABLE vsql.tx6 (
       id INT PRIMARY KEY,
-      body doc,
+      body doc(3000),
       txt VARCHAR(3000),
       INDEX ib (body) USING EXTENDED(vsql_textsearch.bm25) WITH (analyzer = 'simple', memtable_docs = 1, segments_per_level = 2)
     );

@@ -12,7 +12,6 @@ ALTER TABLE ci.k3 DROP INDEX iw, ADD INDEX iw (w) USING EXTENDED(vsql_knn_index_
 ALTER TABLE ci.k3 DROP INDEX iw, ADD INDEX iw (w kvec_profile_cos) USING EXTENDED(vsql_knn_index_test.kvec_cos)
 ALTER TABLE ci.k2 DROP PRIMARY KEY, ADD PRIMARY KEY (a, b)
 ALTER TABLE ci.k2 ADD INDEX icos (v kvec_profile_cos) USING EXTENDED(vsql_knn_index_test.kvec_cos)
-ALTER TABLE ci.k4 ADD KEY k_d ((vsql_knn_index_test.kvec_l2_distance(v, KVECTOR::from_string('[0,0,0,0]'))))
 ALTER TABLE ci.d1 ADD INDEX ib (a) USING EXTENDED(dummy_index_hnsw)
 ALTER TABLE ci.d1 FORCE
 ALTER TABLE ci.e1 FORCE
@@ -22,11 +21,9 @@ OPTIMIZE TABLE ci.e1
 ALTER TABLE ci.k1 MODIFY s VARCHAR(64)
 ALTER TABLE ci.k2 DROP INDEX icos
 ALTER TABLE ci.e1 DROP INDEX ia
-CHECK TABLE ci.k2
 INSERT INTO ci.d1 (a) VALUES ('[1,2,3,4]')
 UPDATE ci.d1 SET a = '[4,3,2,1]' WHERE id = @id
 ALTER TABLE ci.k4 DROP INDEX iv
 DROP INDEX ic ON ci.k4
 DROP INDEX iv2 ON ci.k1
-ALTER TABLE ci.k4 DROP KEY k_d
 ALTER TABLE ci.d1 DROP INDEX ib
